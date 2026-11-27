@@ -31,6 +31,28 @@ jobs:
       - name: Install driver
         run: pip install redshift-connector==2.1.*
 
+      - name: Network check
+        env:
+          REDSHIFT_HOST: ${{ secrets.REDSHIFT_HOST }}
+          REDSHIFT_PORT: ${{ secrets.REDSHIFT_PORT }}
+        run: |
+          python - <<'EOF'
+          import os, socket
+          h = os.environ["REDSHIFT_HOST"].strip()
+          p = os.environ.get("REDSHIFT_PORT", "").strip()
+          print("Port secret is 5439:", p == "5439", "| length:", len(p))
+          try:
+              ip = socket.gethostbyname(h)
+              print("DNS resolves to:", ip, "| private IP:", ip.startswith(("10.", "172.", "192.168.")))
+          except Exception as e:
+              print("DNS failed:", e); raise SystemExit(0)
+          for port in (5439, 1433):
+              s = socket.socket(); s.settimeout(8)
+              try: s.connect((ip, port)); print(f"Port {port}: OPEN")
+              except Exception as e: print(f"Port {port}: {type(e).__name__}")
+              finally: s.close()
+          EOF
+
       - name: Run query
         env:
           REDSHIFT_HOST: ${{ secrets.REDSHIFT_HOST }}
