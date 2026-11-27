@@ -1,0 +1,6 @@
+creds.py
+creds.txt
+*.json
+secrets/
+results/
+__pycache__/

@@ -1,0 +1,52 @@
+name: Redshift query
+
+# Run manually from the Actions tab: pick a .sql file under queries/ and run it.
+# Results are saved as a downloadable CSV artifact (not committed to the repo).
+on:
+  workflow_dispatch:
+    inputs:
+      query_file:
+        description: "SQL file under queries/ to run"
+        required: true
+        default: "queries/connection_test.sql"
+      row_limit:
+        description: "Max rows to save (safety cap)"
+        required: false
+        default: "100000"
+
+permissions:
+  contents: read
+
+jobs:
+  run-query:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install driver
+        run: pip install redshift-connector==2.1.*
+
+      - name: Run query
+        env:
+          REDSHIFT_HOST: ${{ secrets.REDSHIFT_HOST }}
+          REDSHIFT_PORT: ${{ secrets.REDSHIFT_PORT }}
+          REDSHIFT_DB: ${{ secrets.REDSHIFT_DB }}
+          REDSHIFT_USER: ${{ secrets.REDSHIFT_USER }}
+          REDSHIFT_PASSWORD: ${{ secrets.REDSHIFT_PASSWORD }}
+        run: |
+          python scripts/run_query.py \
+            "${{ github.event.inputs.query_file }}" \
+            --out results/output.csv \
+            --limit "${{ github.event.inputs.row_limit }}"
+
+      - name: Upload results
+        uses: actions/upload-artifact@v4
+        with:
+          name: redshift-results-${{ github.run_number }}
+          path: results/
+          retention-days: 7
